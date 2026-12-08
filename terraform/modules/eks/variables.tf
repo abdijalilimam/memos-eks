@@ -52,3 +52,8 @@ variable "min_size" {
   description = "The smallest number of nodes"
   type        = number
 }
+
+variable "admin_principal_arn" {
+  description = "IAM user or role that gets cluster-admin access"
+  type        = string
+}

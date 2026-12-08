@@ -134,3 +134,8 @@ variable "domain_name" {
   description = "The domain whose DNS records the helper may edit"
   type        = string
 }
+
+variable "admin_principal_arn" {
+  description = "IAM user or role that gets cluster-admin access"
+  type        = string
+}

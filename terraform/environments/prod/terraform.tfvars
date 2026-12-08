@@ -32,3 +32,5 @@ max_size           = 4
 secret_prefix = "memos-eks/prod/"
 
 domain_name = "abdijalil.dev"
+
+admin_principal_arn = "arn:aws:iam::305476115260:user/Abdijalil"
