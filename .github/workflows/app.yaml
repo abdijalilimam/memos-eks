@@ -31,30 +31,31 @@ jobs:
 
       # Tag = first 7 characters of the commit hash, same style as cf084ac.
       - name: Set image tag
-        run: echo "TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+        id: tag
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Build image
-        run: docker build -t ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ env.TAG }} memos
+        run: docker build -t ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ steps.tag.outputs.tag }} memos
 
       # Scan before pushing, so a bad image never reaches ECR.
       - name: Scan image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ env.TAG }}
+          image-ref: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ steps.tag.outputs.tag }}
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
 
       - name: Push image
-        run: docker push ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ env.TAG }}
+        run: docker push ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ steps.tag.outputs.tag }}
 
       # Point the deployment at the new image. ArgoCD sees the git change and rolls it out.
       - name: Update image tag in git
         run: |
-          sed -i "s|/memos:[a-z0-9]*|/memos:${TAG}|" k8s/memos/deployment.yaml
+          sed -i "s|/memos:[a-z0-9]*|/memos:${{ steps.tag.outputs.tag }}|" k8s/memos/deployment.yaml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add k8s/memos/deployment.yaml
-          git commit -m "Deploy memos ${TAG}"
+          git commit -m "Deploy memos ${{ steps.tag.outputs.tag }}"
           git pull --rebase origin main
           git push
