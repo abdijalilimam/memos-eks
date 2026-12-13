@@ -138,4 +138,4 @@ variable "domain_name" {
 variable "admin_principal_arn" {
   description = "IAM user or role that gets cluster-admin access"
   type        = string
-}
+}# pipeline test
