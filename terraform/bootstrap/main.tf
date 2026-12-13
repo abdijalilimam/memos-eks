@@ -4,6 +4,7 @@ data "aws_iam_openid_connect_provider" "github" {
 }
 
 # Role for the Terraform pipeline: main branch and pull requests.
+# GitHub now puts permanent owner and repo ID numbers in the sign-in label, so we match those.
 resource "aws_iam_role" "terraform" {
   name = "memos-eks-github-terraform"
 
@@ -19,8 +20,8 @@ resource "aws_iam_role" "terraform" {
         }
         StringLike = {
           "token.actions.githubusercontent.com:sub" = [
-            "repo:abdijalilimam/memos-eks:ref:refs/heads/main",
-            "repo:abdijalilimam/memos-eks:pull_request"
+            "repo:abdijalilimam@137457871/memos-eks@1380529624:ref:refs/heads/main",
+            "repo:abdijalilimam@137457871/memos-eks@1380529624:pull_request"
           ]
         }
       }
@@ -49,7 +50,7 @@ resource "aws_iam_role" "app" {
         }
         StringLike = {
           "token.actions.githubusercontent.com:sub" = [
-            "repo:abdijalilimam/memos-eks:ref:refs/heads/main"
+            "repo:abdijalilimam@137457871/memos-eks@1380529624:ref:refs/heads/main"
           ]
         }
       }
