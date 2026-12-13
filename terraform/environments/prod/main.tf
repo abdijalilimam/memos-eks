@@ -41,17 +41,17 @@ module "iam" {
 module "eks" {
   source = "../../modules/eks"
 
-  name               = var.name
-  cluster_role_arn   = module.iam.cluster_role_arn
-  node_role_arn      = module.iam.node_role_arn
-  public_subnet_ids  = module.vpc.public_subnet_ids
-  private_subnet_ids = module.vpc.private_subnet_ids
-  node_sg_id         = module.sg.node_sg_id
-  kubernetes_version = var.kubernetes_version
-  instance_type      = var.instance_type
-  desired_size       = var.desired_size
-  min_size           = var.min_size
-  max_size           = var.max_size
+  name                = var.name
+  cluster_role_arn    = module.iam.cluster_role_arn
+  node_role_arn       = module.iam.node_role_arn
+  public_subnet_ids   = module.vpc.public_subnet_ids
+  private_subnet_ids  = module.vpc.private_subnet_ids
+  node_sg_id          = module.sg.node_sg_id
+  kubernetes_version  = var.kubernetes_version
+  instance_type       = var.instance_type
+  desired_size        = var.desired_size
+  min_size            = var.min_size
+  max_size            = var.max_size
   admin_principal_arn = var.admin_principal_arn
 }
 
