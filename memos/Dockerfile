@@ -17,3 +17,4 @@ USER nonroot
 WORKDIR /var/opt/memos
 EXPOSE 8081
 ENTRYPOINT ["/usr/local/bin/memos"]
+# pipeline test
