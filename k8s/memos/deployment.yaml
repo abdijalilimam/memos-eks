@@ -16,7 +16,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: memos
-          image: 305476115260.dkr.ecr.us-east-2.amazonaws.com/memos:cf084ac
+          image: 305476115260.dkr.ecr.us-east-2.amazonaws.com/memos:18a94cc
           ports:
             - name: http
               containerPort: 8081
