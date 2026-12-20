@@ -31,7 +31,7 @@ spec:
               tlsChallenge: true
               # While testing, uncomment the next line to avoid Let's Encrypt's weekly limit.
               # Remove it for the final run, or browsers will show a certificate warning.
-              # caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+              caServer: https://acme-staging-v02.api.letsencrypt.org/directory
         persistence:
           enabled: true
           name: data
