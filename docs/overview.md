@@ -41,24 +41,51 @@ ArgoCD is a robot that watches my project folder and makes the cluster match wha
 written there. Terraform installs it, and from then on ArgoCD takes over.
 
 ## Step 9 - Getting the passwords ready
-A password must never be saved in the project folder, because the folder keeps every old
-version forever. So the password will live in a locked AWS safe, and a helper inside the
-cluster will fetch it for the database. I registered the cluster with AWS as a place it
-trusts to hand out ID badges, built a badge for that helper that only lets it read the one
-password, and created the app's own section of the cluster (a namespace).
+A password must never be saved in the project folder, because it keeps every old version.
+So the password lives in a locked AWS safe, and a helper inside the cluster fetches it for
+the database. I gave that helper a badge that only lets it read that one password, and
+created the app's own section of the cluster (a namespace).
 
 ## Step 10 - A place for the database's data, and a badge for the address helper
-When a piece of the app restarts, anything stored inside it is wiped, so the database gets
-a separate, permanent disk from AWS. I added the small program that orders those disks,
-and a badge for the helper that creates the website address, allowed to edit my domain's
-records and nothing else. None of this is built in AWS yet. It gets created the next time I
-turn the cluster on.
+Anything stored inside a restarted piece of the app is wiped, so the database gets a
+permanent disk from AWS. I added the small program that orders those disks, and a badge
+for the helper that creates the website address. It can edit my domain's records and
+nothing else.
 
 ## Step 11 - Turning it all on
 I stored the database password in the AWS safe, built everything with Terraform, and gave ArgoCD its one starting instruction. ArgoCD then installed the helpers and the app on its own.
 
 ## Step 12 - Fixing what broke
-A few things didn't work the first time: two installs had version numbers left blank, the app was reading the wrong port, and the address helper was looking in the wrong place. Each was a one-line fix. The website address now exists, and the only piece left is the secure padlock.
+A few things didn't work the first time: two installs had version numbers left blank, the app was reading the wrong port, and the address helper was looking in the wrong place. Each was a one-line fix. The website address now existed, and the secure padlock came later.
 
 ## Step 13 - Cleaning up
 When I finished for the day, I removed the pieces AWS charges for in a specific order (address, front door, disks) and then destroyed the cluster, so nothing keeps billing.
+
+## Step 14 - Letting GitHub sign in to AWS
+Instead of storing an AWS password in GitHub, AWS trusts GitHub and gives each pipeline run a
+temporary badge. I made two: one for the infrastructure pipeline and one that can only upload
+to ECR. Both only work for my repo.
+
+## Step 15 - The infrastructure pipeline
+On a pull request, a robot checks my Terraform files and shows a preview of what would change.
+When I merge, it builds exactly that. It has no destroy button on purpose.
+
+## Step 16 - The app pipeline
+When the app changes, a robot packages it, scans it for security flaws, uploads it to ECR and
+writes the new version into the project folder. ArgoCD then updates the app. The scan stopped
+the first run because of a flaw in a library, and upgrading it fixed that.
+
+## Step 17 - Building the cluster through the pipeline
+I merged a pull request and the pipeline built the cluster. The first run stopped on a login
+setting. My fix would have rebuilt the whole cluster, which the preview showed, so I changed
+it and the second run worked. All five apps came up healthy.
+
+## Step 18 - The secure padlock
+Traefik asks for its certificate once, at startup, before the website address exists. After it
+was running, a small change made it ask again. I tested with Let's Encrypt's practice mode
+first, then switched to the real one.
+
+## Step 19 - Watching it and cleaning up
+Grafana showed Traefik's numbers on a dashboard. Then I stopped ArgoCD, deleted the apps,
+destroyed everything with Terraform and checked that nothing was left, including reserved IP
+addresses and the website address records.

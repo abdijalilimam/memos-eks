@@ -32,7 +32,7 @@ required_version is ~> 1.16.4 and the pipeline must match. AWS provider ~> 6.24 
 Worker nodes run in private subnets and the Traefik load balancer lands in public subnets. A single regional NAT gateway covers all three AZs, so losing one zone doesn't cut outbound internet for the private subnets.
 
 ## Security groups: custom node SG on top of the EKS cluster SG
-The EKS cluster SG already handles control-plane-to-node and node-to-node traffic, so I leave it alone. The custom node SG only allows TCP 30000-32767 from the three public subnet CIDRs (CIDRs because the load balancer is created later by Traefik, so there is no SG ID to reference), and no 0.0.0.0/0 on the nodes. Both SGs attach through a launch template, and the port range may need adjusting once Traefik is deployed.
+The EKS cluster SG already handles control-plane-to-node and node-to-node traffic, so I leave it alone. The custom node SG only allows TCP 30000-32767 from the three public subnet CIDRs (CIDRs because the load balancer is created later by Traefik, so there is no SG ID to reference), and no 0.0.0.0/0 on the nodes. Both SGs attach through a launch template. The live test confirmed that traffic reaches Traefik with this rule set.
 
 ## IAM: separate roles for the control plane and the nodes
 The cluster role trusts eks.amazonaws.com with AmazonEKSClusterPolicy. The node role trusts ec2.amazonaws.com with AmazonEKSWorkerNodePolicy, AmazonEKS_CNI_Policy and AmazonEC2ContainerRegistryReadOnly. No instance profile in code, because the managed node group creates it. The role ARN outputs depend_on the policy attachments, so nothing uses a role before its policies exist.
@@ -43,6 +43,9 @@ environments/prod holds main.tf (module calls only), variables.tf (typed and des
 ## Cluster sizing and version
 Kubernetes 1.37, the newest version on EKS, because AWS recommends the latest for new clusters. Three t3.medium nodes (min 2, max 4), since ArgoCD, Traefik and kube-prometheus-stack share the nodes with the app.
 
+## Cluster access: EKS access entries, not the aws-auth ConfigMap
+The cluster uses authentication mode API_AND_CONFIG_MAP, so access is granted with access entries and policy associations in Terraform. By default only the identity that created the cluster is an admin, and the pipeline role creates it, so my IAM user gets its own access entry with the AmazonEKSClusterAdminPolicy (the admin_principal_arn variable). That keeps kubectl working from my laptop without editing a ConfigMap. bootstrap_cluster_creator_admin_permissions is set to true in the block to match the cluster as created, because it can't be changed later and a mismatch makes Terraform replace the cluster.
+
 ## ArgoCD installed by Terraform
 A helm_release in the root module with the chart version pinned (10.10.5), authenticated with the cluster endpoint, the decoded CA and an aws eks get-token exec. Terraform stops there, and everything else is ArgoCD's job.
 
@@ -52,14 +55,26 @@ Terraform creates the VPC, IAM, cluster and ArgoCD, then applies one bootstrap m
 ## Ingress and TLS: Traefik with built-in Let's Encrypt, no cert-manager
 Traefik over NGINX Ingress, using its built-in ACME integration instead of cert-manager. Approved by the mentor, and it removes one moving part (no ClusterIssuer).
 
+## Certificates: test on Let's Encrypt staging first
+The caServer line points Traefik at Let's Encrypt staging while testing, so failed attempts don't count against the production limits (5 failed validations per hour), and it is removed for the final run. Switching to production also means clearing the saved acme.json, or Traefik keeps using the staging certificate. Traefik asks for the certificate once, at startup, before the DNS record exists, and it doesn't retry. On a fresh build I trigger a retry by changing a router setting on the ingress (the router.priority annotation) once Traefik is running, then check the issuer with curl.
+
 ## CI/CD deploys via a Git commit, not kubectl or helm
-The pipeline's last step updates the image tag in k8s/memos/deployment.yaml and commits it. ArgoCD detects the change and deploys, so Git and ArgoCD are the only things that touch the cluster.
+The pipeline's last step updates the image tag in k8s/memos/deployment.yaml and commits it. ArgoCD detects the change and deploys, so Git and ArgoCD are the only things that touch the cluster. The app workflow only runs on changes under memos/, so its own tag commit doesn't start another run.
+
+## Two pipelines, one for infrastructure and one for the app
+The Terraform workflow runs on changes to environments/prod and modules. On a pull request it runs fmt -check, init, validate and plan, so I can read the plan before merging. On a push to main it saves the plan (plan -out) and applies exactly that file. A concurrency group stops two runs from using the state at the same time. The app workflow builds, scans and pushes the image. Keeping them separate means a code change never touches infrastructure and the reverse. There is no destroy job: teardown stays a manual step on my laptop.
+
+## Pipeline sign-in: GitHub OIDC with two separate roles
+The pipelines get short-lived AWS credentials through OIDC, so no access keys are stored in GitHub. The Terraform role has AdministratorAccess because it creates IAM, VPC and EKS resources; the trade-off is that the role is broad, and the trust policy is what limits who can use it. The app role only has ECR push access. The trust policies pin the repo by owner ID and repo ID, because repos created after July 2026 send the IDs in the sign-in subject. The Terraform role trusts main and pull requests, and the app role trusts main only.
+
+## Image scan: Trivy blocks the push on CRITICAL
+Trivy runs on the built image before it is pushed, and a CRITICAL finding with a fix available fails the job, so a vulnerable image never reaches ECR. The Trivy action is pinned to an immutable release (v0.36.0), because tags of the same action were hijacked in March 2026; never master or latest. The first run did block on CVE-2026-118264 in echo/v5, fixed by upgrading to v5.4.1.
 
 ## Monitoring: explicit dashboard coverage
-The default kube-prometheus-stack dashboards cover node and pod health but not Ingress traffic. A community Traefik dashboard is added to cover all four required areas: CPU/memory, pod health, node status and Ingress traffic.
+The default kube-prometheus-stack dashboards cover node and pod health but not Ingress traffic. Traefik exposes metrics through the chart's ServiceMonitor, and Prometheus picks it up because the selector doesn't filter on Helm labels. The official Traefik dashboard (Grafana ID 17346) is imported into Grafana to cover all four required areas: CPU/memory, pod health, node status and Ingress traffic.
 
 ## First deploy by hand, then destroyed
-I ran the first apply from my laptop to find problems before writing the pipeline, then destroyed everything to avoid cost. The pipeline will repeat the same init, plan and apply. The state bucket and ECR repo are outside this state and survive a destroy.
+I ran the first apply from my laptop to find problems before writing the pipeline, then destroyed everything to avoid cost. The pipeline later repeated the same init, plan and apply and built the cluster. The state bucket and ECR repo are outside this state and survive a destroy, and so does the bootstrap stack (GitHub OIDC roles).
 
 ## One namespace for the app
 memos and Postgres share the memos namespace. Secrets are namespace-scoped, so this means one copy of the password and the short address postgres for the connection. Infrastructure tools (Traefik, monitoring, ArgoCD) get their own namespaces.
@@ -73,8 +88,8 @@ The eks module creates the OIDC provider once. ESO, ExternalDNS and the EBS CSI 
 ## Persistent storage: EBS CSI driver as an EKS add-on
 EKS can't create AWS disks by default, so Postgres needs the EBS CSI driver. Installed as an EKS add-on (AWS manages updates) with AWS's managed AmazonEBSCSIDriverPolicy, and its role lives in the eks module because it only needs the cluster and the OIDC provider. EBS disks are single-AZ, so Postgres can only run in its disk's zone, which is fine with nodes in all three.
 
-## CI/CD bootstrap folder: small, built with the pipeline
-The pipeline needs an AWS role before it can run Terraform, so the pipeline can't create it. A small separate Terraform folder with its own state will hold only the GitHub OIDC provider and role, applied by hand once. The state bucket and ECR repo stay manual.
+## CI/CD bootstrap folder: small, applied by hand once
+The pipeline needs an AWS role before it can run Terraform, so the pipeline can't create it. A small separate Terraform folder (terraform/bootstrap) with its own state holds only the two pipeline roles and their policies, applied by hand once. The account already had a GitHub OIDC provider from older projects, and an account can only have one, so the folder looks it up with a data source instead of creating it. The state bucket and ECR repo stay manual.
 
 ## ExternalDNS: own module, scoped by ownership records
 The role can edit records only in the abdijalil.dev zone, found with a data lookup. The domain filter is the zone name (abdijalil.dev), because a filter on eks.abdijalil.dev matches no zone. The old project's records stay safe because ExternalDNS only changes records carrying its TXT ownership note (txtOwnerId memos-eks).
@@ -86,4 +101,4 @@ Every helper chart has a real pinned version (external-secrets 2.14.0, external-
 The memos pod sets enableServiceLinks: false. Kubernetes otherwise injects MEMOS_PORT from the memos Service, and memos reads that variable as its own port setting, which breaks it.
 
 ## Teardown order is part of the design
-The Ingress, the Traefik Service and all PVCs are deleted before terraform destroy. They create AWS resources (DNS records, a load balancer, EBS disks) that Terraform doesn't own, and they either bill or block the VPC delete if left behind.
+The ArgoCD apps are deleted first, so selfHeal doesn't recreate anything, then the app namespaces. That removes the Ingress, the Traefik Service and all PVCs, which create AWS resources (a load balancer, EBS disks) that Terraform doesn't own and that either bill or block the VPC delete if left behind. Then terraform destroy runs from environments/prod on my laptop, never from bootstrap. After it, I check for leftover clusters, load balancers, volumes, NAT gateways and Elastic IPs, and delete the Route 53 records ExternalDNS leaves behind.
