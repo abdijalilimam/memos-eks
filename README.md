@@ -4,18 +4,38 @@ A production-style deployment of [memos](https://github.com/usememos/memos) (an 
 
 Served at `https://eks.abdijalil.dev` while the cluster is running. The cluster is torn down when not in use to avoid cost.
 
-## What's in it
+## Tech Stack
 
-| Part | Tool | What it does |
-|---|---|---|
-| Infrastructure | Terraform | Builds the VPC (network), EKS cluster, worker nodes and IAM roles |
-| Deployments | ArgoCD | Watches this repo and keeps the cluster matching it (GitOps) |
-| Pipelines | GitHub Actions | Terraform plan and apply, plus app build, scan and image push |
-| Traffic | Traefik | Receives web traffic and gets a free Let's Encrypt HTTPS certificate |
-| DNS | ExternalDNS | Creates the `eks.abdijalil.dev` record in Route 53 |
-| Secrets | External Secrets Operator | Copies passwords from AWS Secrets Manager into Kubernetes Secrets |
-| Database storage | EBS CSI driver | Creates the permanent AWS disk that Postgres uses |
-| Monitoring | kube-prometheus-stack | Prometheus collects metrics and Grafana shows them |
+**Cloud and infrastructure**
+
+![AWS](https://img.shields.io/badge/AWS-FF9900?style=for-the-badge&logo=amazonwebservices&logoColor=white)
+![Amazon EKS](https://img.shields.io/badge/AMAZON_EKS-FF9900?style=for-the-badge)
+![Route 53](https://img.shields.io/badge/ROUTE_53-8C4FFF?style=for-the-badge)
+![Terraform](https://img.shields.io/badge/TERRAFORM-7B42BC?style=for-the-badge&logo=terraform&logoColor=white)
+
+**Containers and Kubernetes**
+
+![Docker](https://img.shields.io/badge/DOCKER-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/KUBERNETES-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/POSTGRESQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+
+**GitOps and CI/CD**
+
+![ArgoCD](https://img.shields.io/badge/ARGOCD-EF7B4D?style=for-the-badge&logo=argo&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GITHUB_ACTIONS-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
+![Trivy](https://img.shields.io/badge/TRIVY-1904DA?style=for-the-badge)
+
+**Traffic, DNS and secrets**
+
+![Traefik](https://img.shields.io/badge/TRAEFIK-24A1C1?style=for-the-badge&logo=traefikproxy&logoColor=white)
+![Let's Encrypt](https://img.shields.io/badge/LET'S_ENCRYPT-003A70?style=for-the-badge&logo=letsencrypt&logoColor=white)
+![ExternalDNS](https://img.shields.io/badge/EXTERNALDNS-326CE5?style=for-the-badge)
+![External Secrets](https://img.shields.io/badge/EXTERNAL_SECRETS-326CE5?style=for-the-badge)
+
+**Monitoring**
+
+![Prometheus](https://img.shields.io/badge/PROMETHEUS-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/GRAFANA-F46800?style=for-the-badge&logo=grafana&logoColor=white)
 
 ## How it works
 
